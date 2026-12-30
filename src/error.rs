@@ -1,4 +1,5 @@
 #[derive(thiserror::Error, Debug)]
+#[non_exhaustive]
 pub enum AndroidKeyringError {
     #[error(transparent)]
     JniError(#[from] jni::errors::Error),
