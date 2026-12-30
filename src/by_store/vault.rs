@@ -227,7 +227,9 @@ fn initialize(context: &AndroidContext, config: &StoreConfig) -> Result<()> {
         let file = get_file(env, context, &config.filename)?;
         let editor = file.edit(env)?;
         editor.put_string(env, CONFIG_KEY, &config_value)?;
-        editor.commit(env)?;
+        if !editor.commit(env)? {
+            return Err(AndroidKeyringError::CommitFailed);
+        }
         Ok(())
     })?;
     with_env(context, config, |env| {
@@ -311,7 +313,9 @@ impl Vault {
                 let sealed = seal(env, &cipher, &bytes)
                     .map_err(|_| AndroidKeyringError::UserNotAuthenticated)?;
                 let editor = self.get_file(env)?.edit(env)?;
-                editor.put_binary(env, DATA_KEY_KEY, &sealed)?.commit(env)?;
+                if !editor.put_binary(env, DATA_KEY_KEY, &sealed)?.commit(env)? {
+                    return Err(AndroidKeyringError::CommitFailed);
+                }
                 return Ok(data_key.into());
             };
             let bytes = match unseal(env, &cipher, sealed) {
@@ -450,7 +454,9 @@ fn create_key(
     let key = key_generator.generate_key(env)?;
     // A data key sealed by an earlier Keystore key can never be unsealed again.
     let editor = get_file(env, context, &config.filename)?.edit(env)?;
-    editor.remove(env, DATA_KEY_KEY)?.commit(env)?;
+    if !editor.remove(env, DATA_KEY_KEY)?.commit(env)? {
+        return Err(AndroidKeyringError::CommitFailed);
+    }
     Ok(key.into())
 }
 

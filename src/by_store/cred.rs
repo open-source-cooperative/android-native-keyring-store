@@ -3,6 +3,7 @@ use std::sync::Arc;
 use keyring_core::{Credential, api::CredentialApi};
 
 use crate::crypto::{decrypt, encrypt};
+use crate::error::AndroidKeyringError;
 
 use super::vault::AtomicVault;
 
@@ -55,7 +56,9 @@ impl CredentialApi for Cred {
         vault.with_key_and_file(|env, key, file| {
             let ciphertext = encrypt(env, key, secret)?;
             let edit = file.edit(env)?;
-            edit.put_binary(env, &self.id, &ciphertext)?.commit(env)?;
+            if !edit.put_binary(env, &self.id, &ciphertext)?.commit(env)? {
+                return Err(AndroidKeyringError::CommitFailed);
+            }
             Ok(())
         })?;
         Ok(())
@@ -96,7 +99,9 @@ impl CredentialApi for Cred {
             }
             log::debug!("Deleting credential for id {:?}", self.id);
             let editor = file.edit(env)?;
-            editor.remove(env, &self.id)?.commit(env)?;
+            if !editor.remove(env, &self.id)?.commit(env)? {
+                return Err(AndroidKeyringError::CommitFailed);
+            }
             Ok(())
         })?;
         Ok(())
